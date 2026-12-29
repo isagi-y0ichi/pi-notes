@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "isagi.notes",
+	"version": "0.1.0",
+	"title": "Notes",
+	"description": "Sticky notes on the sides of a chat: quote, drag, and hand them to the agent",
+	"icon": "description",
+	"requires": ["pi.chrome", "pi.mentions", "pi.sessions", "pi.transcript"]
+}
