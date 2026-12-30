@@ -1,6 +1,6 @@
-# Notes for Pi Roam
+# Notes
 
-Sticky notes on the sides of a chat, for [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam).
+Sticky notes on the sides of a chat, a plugin for [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam).
 
 ![A note tucked beside a chat, with its quote marked in the text](docs/notes.png)
 
@@ -26,6 +26,18 @@ pi-roam plugin install "$PWD/pi-notes"
 - **Step through:** the Notes pane, from the "+" of the session's tabs. ↑ and ↓ go from note to note.
 
 Notes flutter with the speed of the scroll. With the system's "reduce motion" on, they stay still.
+
+## Colours and font
+
+Your settings have a Notes section (the account menu, or the gear in the Notes pane):
+
+- **Colours:** add any colour, or press one to take it off. Words turn light on a dark one. Notes keep their colour
+  even after it is taken off.
+- **Font:** the handwriting it comes with, Pi Roam's own, or your own WOFF2, WOFF, TTF or OTF of at most 1 MB.
+
+![The Notes section of the settings](docs/settings.png)
+
+Both are yours alone and follow you to every browser.
 
 ## Good to know
 

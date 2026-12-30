@@ -3,14 +3,17 @@
 
 import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import { useAction, useCommand, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useRef, useState } from "react";
 import { Board, type BoardHost } from "./board.ts";
 import { setState } from "./boards.ts";
 import { AddNote } from "./commands.ts";
 import { type Note, NoteMention, Notes, subjectOf } from "./contract.ts";
+import { useNotesFont } from "./fonts.ts";
 import { messages } from "./messages.ts";
 import styles from "./notes.module.css";
+import { Swatches } from "./preferences.ts";
 
 export function NotesHere(props: ComposerButtonProps) {
 	const { session, conversation } = props.where;
@@ -86,6 +89,10 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 			setState(session, { board: undefined });
 		};
 	}, [session, conversation, t]);
+
+	const [colors] = usePreference(Swatches);
+	const font = useNotesFont();
+	useEffect(() => board?.look(colors, font), [board, colors, font]);
 
 	useEffect(() => {
 		if (board !== undefined && notes !== undefined)

@@ -5,7 +5,7 @@ import { rankLabel } from "@earendil-works/pi-roam/v1/mentions";
 import { useHeld } from "@earendil-works/pi-roam/v1/web";
 import type { ChipProps, SourceProps } from "@earendil-works/pi-roam/v1/web/mentions";
 import { useEffect } from "react";
-import { paper } from "./colors.ts";
+import { ink, paper } from "./colors.ts";
 import { type NoteSubject, Notes, subjectOf } from "./contract.ts";
 import styles from "./notes.module.css";
 import { inChatOrder } from "./pane.tsx";
@@ -39,7 +39,9 @@ export function NoteSource({ query, where, base, purpose, report }: SourceProps<
 export function NoteChip({ subject, label, WithTooltip }: ChipProps<NoteSubject>) {
 	return (
 		<WithTooltip
-			render={<Mention className={styles.chip} style={{ background: paper(subject.color) }} />}
+			render={
+				<Mention className={styles.chip} style={{ background: paper(subject.color), color: ink(subject.color) }} />
+			}
 			tooltip={subject.text || subject.quote}
 		>
 			~{label}

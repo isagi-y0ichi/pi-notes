@@ -3,6 +3,7 @@
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { command, DescriptionIcon } from "@earendil-works/pi-roam/v1/web";
 import { mentionType } from "@earendil-works/pi-roam/v1/web/mentions";
+import { preferenceSection } from "@earendil-works/pi-roam/v1/web/preferences";
 import { composerPart, SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { stateOf } from "./boards.ts";
 import { AddNote } from "./commands.ts";
@@ -13,10 +14,17 @@ import { messages } from "./messages.ts";
 import { NotesHere } from "./notes-here.tsx";
 import { NotesPaneView } from "./pane.tsx";
 import { notesPlugin } from "./plugin.ts";
+import { NotesSettings, SETTINGS_SECTION } from "./settings.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
 	command(self, AddNote);
+	preferenceSection(self, {
+		name: SETTINGS_SECTION,
+		title: messages.message("notes"),
+		icon: DescriptionIcon,
+		component: NotesSettings,
+	});
 	composerPart(self, { slot: "controls", part: notesPlugin.id("here"), component: NotesHere });
 	composerPart(self, {
 		slot: "suggestions",

@@ -1,5 +1,6 @@
 // The notes on a real page beside a real session's chat. Each case has its own server, so the file takes a minute.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { DESKTOP, PHONE } from "@earendil-works/pi-roam/v1/testing";
@@ -113,7 +114,8 @@ it("sticks to the side it is dropped at, and flutters only while the chat moves"
 		await pause(60);
 		await shot("held");
 	});
-	await pause(900);
+	// Until it has settled from the drop: the calm to compare with.
+	await pause(2500);
 	const view = await boxOf("[data-transcript-scroller]");
 	assert.ok((await boxOf(NOTE)).x < view.x + view.width / 4, "at the left");
 	const bend = `(() => { const strips = document.querySelectorAll("${NOTE} [style*='rotateX']"); return Number(/rotateX\\(([\\d.-]+)/.exec(strips[strips.length - 1].style.transform)[1]); })()`;
@@ -130,7 +132,8 @@ it("sticks to the side it is dropped at, and flutters only while the chat moves"
 	const blown = await most;
 	assert.ok(blown > rest + 3, `lifted: ${blown} over ${rest}`);
 	await pause(2500);
-	assert.ok(Math.abs((await ask<number>(bend)) - rest) < 0.5, "calm again");
+	const after = await ask<number>(bend);
+	assert.ok(Math.abs(after - rest) < 0.5, `calm again: ${after}, was ${rest}`);
 });
 
 it("goes into the message when dropped on the composer, and the agent reads its words", async () => {
@@ -190,4 +193,69 @@ it("tucks notes into the edge on a phone", async () => {
 	await shot("phone");
 	const note = await boxOf(NOTE);
 	assert.ok(note.x > 390 - 60, `only its edge shows: ${note.x}`);
+});
+
+const SETTINGS = "?app=pi.coding.app&modal=pi.chrome.me/notes";
+const pressText = (words: string) =>
+	ask(
+		`[...document.querySelectorAll("button")].find((button) => button.textContent.trim() === ${JSON.stringify(words)}).click()`,
+	);
+
+it("offers the colours and writes in the font set in the settings", async () => {
+	await start();
+	await chat.page.open(chat.path.replace("?app=pi.coding.app", SETTINGS));
+	await until(
+		`document.querySelector("input[type=color]") !== null && document.querySelector("[data-font=page]") !== null`,
+	);
+	await pause(500);
+	await ask(`(() => {
+		const input = document.querySelector("input[type=color]");
+		Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "#20405a");
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+	})()`);
+	await pause(100);
+	await pressText("Add colour");
+	await until(`document.querySelector("[aria-label='Remove #20405a']") !== null`);
+	await chat.page.browser.click("[aria-label='Remove Lemon']");
+	await until(`document.querySelector("[aria-label='Remove Lemon']") === null`);
+
+	const give = (name: string, base64: string) =>
+		ask(`(() => {
+			const files = new DataTransfer();
+			files.items.add(new File([Uint8Array.from(atob(${JSON.stringify(base64)}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)}));
+			const input = document.querySelector("input[type=file][accept*=woff2]");
+			input.files = files.files;
+			input.dispatchEvent(new Event("change", { bubbles: true }));
+		})()`);
+	await give("words.ttf", "bm90IGEgZm9udA==");
+	await until(`document.body.textContent.includes("isn't a font")`);
+	// Any font does: the file is the plugin's own under another name.
+	const font = await readFile(new URL("../fonts/shantell-sans.woff2", import.meta.url));
+	await give("My hand.woff2", font.toString("base64"));
+	await until(
+		`[...document.querySelectorAll("[data-font][aria-pressed=true]")].some((row) => row.textContent.includes("My hand"))`,
+	);
+	await pause(300);
+	await shot("settings");
+
+	await chat.page.open(chat.path);
+	await until(
+		`document.querySelector("[data-notes-layer]")?.style.getPropertyValue("--notes-font").includes("Isagi Notes ") && !document.querySelector("[data-notes-layer]").style.getPropertyValue("--notes-font").startsWith('"Isagi Notes Hand"')`,
+	);
+	await mouse.click(...(await at(0.7, 0.2)), "right");
+	await until(`document.querySelector("[data-add-note]")?.checkVisibility()`);
+	assert.equal(await ask(`document.querySelector("[data-color=Lemon]")`), null);
+	await ask(
+		`[...document.querySelectorAll("[data-color='#20405a']")].find((swatch) => swatch.checkVisibility()).click()`,
+	);
+	await until(`document.activeElement?.tagName === "TEXTAREA"`);
+	await mouse.type("On my own paper");
+	await mouse.key("Enter");
+	await saved();
+	await pause(500);
+	const look = await ask<string[]>(
+		`(() => { const { style } = document.querySelector("${NOTE}"); return ["--paper", "--ink"].map((name) => style.getPropertyValue(name)); })()`,
+	);
+	assert.deepEqual(look, ["#20405a", "#ffffff"]);
+	await shot("own-look");
 });

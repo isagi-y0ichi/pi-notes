@@ -25,7 +25,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { type Note, Notes } from "../contract.ts";
+import { FONTS_MAX, Fonts, type Note, Notes } from "../contract.ts";
 import { agentText } from "../worker.ts";
 import { installed } from "./chat.ts";
 
@@ -105,4 +105,23 @@ it("forgets a session's notes with the session", async () => {
 it("tells the agent the note and the text it is about", () => {
 	const text = agentText({ ...NOTE, quote: "each write queues" });
 	assert.match(text, /sticky note: Batch job\n.*"each write queues"/);
+});
+
+it("keeps a person's fonts for them alone, up to the limit", async () => {
+	const bob = await person(t, { name: "Bob" }, context);
+	const font = (n: number) => ({ id: `f${n}`, name: `Font ${n}`, data: "AAEC" });
+	await (await t.client(ann, context)).root(async (ctx) => {
+		const fonts = await ctx.get(Fonts, {});
+		for (let n = 0; n < FONTS_MAX; n++) await fonts.add(font(n), ctx);
+		await assert.rejects(async () => fonts.add(font(99), ctx));
+		await until(fonts.fonts, (all) => all.length === FONTS_MAX, within("the fonts", ctx));
+		assert.equal(await fonts.data({ id: "f3" }, ctx), "AAEC");
+		await fonts.remove({ id: "f3" }, ctx);
+		await until(fonts.fonts, (all) => all.length === FONTS_MAX - 1, within("one fewer", ctx));
+	}, context);
+	await (await t.client(bob, context)).root(async (ctx) => {
+		const fonts = await ctx.get(Fonts, {});
+		assert.deepEqual(await until(fonts.fonts, () => true, within("no fonts", ctx)), []);
+		await assert.rejects(async () => fonts.data({ id: "f4" }, ctx));
+	}, context);
 });

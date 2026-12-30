@@ -54,6 +54,30 @@ export const Notes = notesPlugin.remote("mine", {
 	methods: { put: method(Note), remove: method(obj({ key: Key })) },
 });
 
+/** Swatches offered at most: two rows of the menu. */
+export const SWATCHES_MAX = 16;
+export const FONTS_MAX = 10;
+export const FONT_BYTES_MAX = 1024 * 1024;
+
+export const FontId = str({ max: 64 });
+export const FontName = str({ max: 80 });
+/** A font file in base64, a third longer than its bytes. */
+export const FontData = str({ max: Math.ceil(FONT_BYTES_MAX / 3) * 4 });
+
+/** The fonts the signed-in person added. Their files are read one by one, only when used. */
+export const Fonts = notesPlugin.remote("my-fonts", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: { fonts: arr(obj({ id: FontId, name: FontName })) },
+	methods: {
+		add: method(obj({ id: FontId, name: FontName, data: FontData })),
+		remove: method(obj({ id: FontId })),
+		data: method(obj({ id: FontId }), str()),
+	},
+});
+
 const Subject = obj({
 	key: Key,
 	id: Id,

@@ -1,7 +1,7 @@
 // The notes of a session as a list beside the chat: search them, step through them, press one to go to it.
 
 import { Text } from "@earendil-works/elanor-react";
-import { useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { SettingsIcon, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { stateOf, subscribe } from "./boards.ts";
@@ -9,6 +9,7 @@ import { paper } from "./colors.ts";
 import { type Note, Notes } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./notes.module.css";
+import { openSettings } from "./settings.tsx";
 
 const READ = ["notes"] as const;
 
@@ -56,6 +57,15 @@ export function NotesPaneView({ session, conversation }: SidePartProps<undefined
 				</button>
 				<button aria-label={t("next")} className={styles.act} onClick={() => hop(1)} type="button">
 					↓
+				</button>
+				<button
+					aria-label={t("settings")}
+					className={styles.act}
+					onClick={openSettings}
+					title={t("settings")}
+					type="button"
+				>
+					<SettingsIcon />
 				</button>
 			</div>
 			{hold.kind === "failed" && <Text role="alert">{t("loadFailed")}</Text>}

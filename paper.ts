@@ -54,7 +54,8 @@ export class Paper {
 		});
 	}
 
-	draw(face: Face, color: string): void {
+	draw(face: Face, color: string, words: string): void {
+		this.root.style.setProperty("--ink", words);
 		this.root.style.setProperty("--paper", color);
 		this.root.setAttribute("aria-label", face.text || face.quote);
 		this.#pages.forEach((page, i) => {

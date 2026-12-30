@@ -1,7 +1,7 @@
 // The notes over one transcript: where they stick, how they are dragged, written and blown about. It draws outside
 // React because every note moves on each frame; `notes-here.tsx` gives it the saved notes and saves what it says.
 
-import { COLOR_NAMES, COLORS, type Color, paper } from "./colors.ts";
+import { COLOR_NAMES, COLORS, ink, paper } from "./colors.ts";
 import { NOTES_MAX, type Note, QUOTE_MAX, TEXT_MAX } from "./contract.ts";
 import styles from "./notes.module.css";
 import { el, Paper, SIZE } from "./paper.ts";
@@ -80,7 +80,8 @@ export class Board {
 	readonly #ranges = new Map<Range, string>();
 	#open: Shown | undefined;
 	#current: Shown | undefined;
-	#color: Color = "Lemon";
+	#colors: readonly string[] = COLOR_NAMES;
+	#color = "Lemon";
 	#seq = 0;
 	#wind = 0;
 	#frame = 0;
@@ -156,6 +157,14 @@ export class Board {
 		this.#markSoon();
 	}
 
+	/** How the person set their notes: the swatches offered, and the font as CSS has it. */
+	look(colors: readonly string[], font: string): void {
+		this.#layer.style.setProperty("--notes-font", font);
+		this.#colors = colors.length === 0 ? COLOR_NAMES : colors;
+		if (!this.#colors.includes(this.#color)) this.#color = this.#colors[0]!;
+		this.#drawTools();
+	}
+
 	/** Starts a note in the middle of what shows (the command). */
 	add(): void {
 		const box = this.#scroller.getBoundingClientRect();
@@ -228,7 +237,7 @@ export class Board {
 	}
 
 	#draw({ note, paper: sheet }: Shown): void {
-		sheet.draw(note, paper(note.color));
+		sheet.draw(note, paper(note.color), ink(note.color));
 	}
 
 	#take(shown: Shown): void {
@@ -261,7 +270,7 @@ export class Board {
 	}
 
 	/** Makes a note at height `clientY`, in the hand to write; the emptier side where the wanted spot is taken. */
-	#make(color: Color, clientY: number, wanted: "left" | "right", quote: string, anchor?: HTMLElement): void {
+	#make(color: string, clientY: number, wanted: "left" | "right", quote: string, anchor?: HTMLElement): void {
 		if (this.#open !== undefined) this.#finish();
 		if (this.#shown.size >= NOTES_MAX) return;
 		this.#color = color;
@@ -571,8 +580,7 @@ export class Board {
 		if (shown.note.quote !== "") editor.append(el("div", styles.quote, shown.note.quote));
 		editor.append(words);
 		root.append(editor);
-		for (const swatch of this.#tools.querySelectorAll<HTMLElement>("[data-color]"))
-			swatch.setAttribute("aria-pressed", String(swatch.dataset.color === shown.note.color));
+		this.#press(shown.note.color);
 		// In place before it has the caret: typing scrolls the chat to wherever the field is.
 		this.#put(shown);
 		this.#tools.showPopover();
@@ -628,19 +636,24 @@ export class Board {
 			this.#choose(undefined);
 	}
 
-	#swatches(pick: (color: Color) => void): HTMLElement {
+	#swatches(pick: (color: string) => void): HTMLElement {
 		const row = el("div", styles.swatches);
-		for (const color of COLOR_NAMES) {
+		for (const color of this.#colors) {
 			const swatch = el("button", styles.swatch);
 			swatch.type = "button";
 			swatch.dataset.color = color;
 			swatch.title = color;
 			swatch.setAttribute("aria-label", color);
-			swatch.style.setProperty("--paper", COLORS[color]);
+			swatch.style.setProperty("--paper", paper(color));
 			swatch.addEventListener("click", () => pick(color));
 			row.append(swatch);
 		}
 		return row;
+	}
+
+	#press(color: string): void {
+		for (const swatch of this.#tools.querySelectorAll<HTMLElement>("[data-color]"))
+			swatch.setAttribute("aria-pressed", String(swatch.dataset.color === color));
 	}
 
 	#drawTools(): void {
@@ -674,11 +687,11 @@ export class Board {
 			this.#color = color;
 			shown.note = { ...shown.note, color };
 			this.#draw(shown);
-			for (const swatch of swatches.children)
-				swatch.setAttribute("aria-pressed", String((swatch as HTMLElement).dataset.color === color));
+			this.#press(color);
 			this.#markSoon();
 		});
-		this.#tools.append(swatches, acts);
+		this.#tools.replaceChildren(swatches, acts);
+		if (this.#open !== undefined) this.#press(this.#open.note.color);
 	}
 
 	#placeTools(shown: Shown): void {
@@ -722,7 +735,7 @@ export class Board {
 		const y = from === undefined ? event.clientY : from.getBoundingClientRect().top;
 		const view = this.#scroller.getBoundingClientRect();
 		const side = event.clientX < view.left + view.width / 2 ? "left" : "right";
-		const make = (color: Color) => {
+		const make = (color: string) => {
 			this.#menu.hidePopover();
 			this.#make(color, y, side, quote, row);
 			selection?.removeAllRanges();
@@ -802,7 +815,7 @@ export class Board {
 			const range = document.createRange();
 			range.setStart(nodes[found.from[0]]!, found.from[1]);
 			range.setEnd(nodes[found.to[0]]!, found.to[1]);
-			const name = `isagi-notes-${Object.hasOwn(COLORS, note.color) ? note.color : "Lemon"}`;
+			const name = markOf(note.color);
 			let highlight = CSS.highlights.get(name);
 			if (highlight === undefined) {
 				highlight = new Highlight();
@@ -816,4 +829,22 @@ export class Board {
 
 function sameNote(a: Note, b: Note): boolean {
 	return (Object.keys(a) as (keyof Note)[]).every((field) => a[field] === b[field]);
+}
+
+const marked = new Set<string>();
+
+/**
+ * The browser highlight of quotes on `color`. An own colour's rule goes in a sheet made by script: the page's policy
+ * refuses a `<style>`, not these.
+ */
+function markOf(color: string): string {
+	if (paper(color) !== color) return `isagi-notes-${Object.hasOwn(COLORS, color) ? color : "Lemon"}`;
+	const name = `isagi-notes-${color.slice(1)}`;
+	if (!marked.has(name)) {
+		const sheet = new CSSStyleSheet();
+		sheet.replaceSync(`::highlight(${name}) { background-color: ${color}; color: ${ink(color)}; }`);
+		document.adoptedStyleSheets.push(sheet);
+		marked.add(name);
+	}
+	return name;
 }
