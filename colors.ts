@@ -30,6 +30,39 @@ export function ink(color: string): string {
 	return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.19 ? "#1b1b1d" : "#ffffff";
 }
 
+/** Saturation and lightness of the mixer's shades, from pastel to deep. */
+export const SHADES = [
+	[92, 88],
+	[88, 80],
+	[82, 71],
+	[72, 61],
+	[62, 51],
+	[54, 41],
+	[48, 31],
+	[42, 21],
+] as const;
+
+/** The shade at `at` of a hue in degrees, as `#rrggbb`. */
+export function shadeOf(hue: number, at: number): string {
+	const [saturation, lightness] = SHADES[at]!;
+	const light = lightness / 100;
+	const reach = (saturation / 100) * Math.min(light, 1 - light);
+	const part = (n: number) => {
+		const k = (n + hue / 30) % 12;
+		const value = light - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+		return Math.round(value * 255)
+			.toString(16)
+			.padStart(2, "0");
+	};
+	return `#${part(0)}${part(8)}${part(4)}`;
+}
+
+/** A typed colour code as `#rrggbb`, with or without its `#`; nothing for what is none. */
+export function hexOf(typed: string): string | undefined {
+	const code = `#${typed.trim().toLowerCase().replace(/^#/, "")}`;
+	return OWN.test(code) ? code : undefined;
+}
+
 /** `colors` with `value` (`#rrggbb` in any case) at the end; as they were when it is there already, under any name. */
 export function withColor(colors: readonly string[], value: string): readonly string[] {
 	const wanted = value.toLowerCase();

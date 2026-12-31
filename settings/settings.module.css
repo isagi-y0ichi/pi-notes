@@ -1,0 +1,370 @@
+/* The Notes settings: titled sections, each a card of rows. Titles lead; the controls are a size smaller. */
+
+.settings {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	max-width: 560px;
+	padding-block: 8px 24px;
+	color: var(--semantic-color-text-primary);
+	font: 13px / 1.4 var(--semantic-font-family-ui, sans-serif);
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.header {
+	display: flex;
+	align-items: end;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.title {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: 600 17px / 1.3 var(--semantic-font-family-ui, sans-serif);
+}
+
+.hint {
+	margin: 2px 0 0;
+	color: var(--semantic-color-text-secondary);
+	font-size: 13px;
+}
+
+.error {
+	margin: 0;
+	color: var(--semantic-color-text-negative);
+}
+
+.card {
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 10px;
+	overflow: hidden;
+}
+
+.card > * + * {
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+}
+
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	min-height: 48px;
+	padding: 8px 14px;
+}
+
+.row[data-wide] {
+	flex-direction: column;
+	align-items: stretch;
+	padding-block: 12px;
+}
+
+.label {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.small,
+.choice,
+.choice button {
+	font-size: 13px;
+}
+
+/* Colours */
+
+.swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 12px 14px;
+	list-style: none;
+}
+
+.swatch,
+.addSwatch {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border: 0;
+	border-radius: 8px;
+	padding: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+
+.swatch:disabled {
+	cursor: default;
+}
+
+.addSwatch::before {
+	content: "";
+	position: absolute;
+	inset: 5px;
+	border: 1.5px dashed currentColor;
+	border-radius: 3px;
+}
+
+.addSwatch > svg {
+	width: 18px;
+	height: 18px;
+}
+
+.addSwatch:hover,
+.addSwatch[aria-expanded="true"] {
+	color: var(--semantic-color-text-primary);
+}
+
+/* The × shows on the colour about to go; always where nothing can hover. */
+.remove {
+	position: absolute;
+	top: 0;
+	right: 0;
+	display: grid;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-surface);
+	opacity: 0;
+	transition: opacity 0.12s;
+}
+
+.remove > svg {
+	width: 14px;
+	height: 14px;
+}
+
+.swatch:not(:disabled):hover .remove,
+.swatch:focus-visible .remove {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.swatch:not(:disabled) .remove {
+		opacity: 1;
+	}
+}
+
+.mixer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 20px;
+	padding: 16px 14px;
+}
+
+.mix {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 220px;
+}
+
+.hue {
+	appearance: none;
+	width: 100%;
+	height: 14px;
+	margin: 0;
+	border-radius: 7px;
+	background: linear-gradient(
+		to right,
+		hsl(0 85% 68%),
+		hsl(60 85% 68%),
+		hsl(120 85% 68%),
+		hsl(180 85% 68%),
+		hsl(240 85% 68%),
+		hsl(300 85% 68%),
+		hsl(359 85% 68%)
+	);
+	cursor: pointer;
+}
+
+.hue::-webkit-slider-thumb {
+	appearance: none;
+	width: 20px;
+	height: 20px;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.hue::-moz-range-thumb {
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.shades {
+	display: grid;
+	grid-template-columns: repeat(8, 1fr);
+	gap: 6px;
+}
+
+.shade {
+	height: 26px;
+	border: 0;
+	border-radius: 4px;
+	padding: 0;
+	cursor: pointer;
+}
+
+.shade[aria-pressed="true"] {
+	box-shadow:
+		0 0 0 2px var(--semantic-color-background-surface),
+		0 0 0 3.5px var(--semantic-color-text-primary);
+}
+
+.mixerActs {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.code {
+	width: 88px;
+	height: 30px;
+	margin-inline-end: auto;
+	border: 1px solid var(--semantic-color-border-secondary);
+	border-radius: 6px;
+	padding: 0 8px;
+	background: none;
+	color: inherit;
+	font: 13px var(--semantic-font-family-code, monospace);
+}
+
+.code[aria-invalid="true"] {
+	border-color: var(--semantic-color-border-negative);
+}
+
+/* Text */
+
+.stage {
+	display: grid;
+	place-items: center;
+	padding: 20px;
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.sample {
+	position: relative;
+	width: 160px;
+	height: 160px;
+	box-shadow: 0 3px 8px rgb(0 0 0 / 0.25);
+}
+
+.fonts {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.fontList {
+	margin: 0 -8px;
+	padding: 0;
+	list-style: none;
+}
+
+.fontRow {
+	display: flex;
+	align-items: center;
+}
+
+.fontPick {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	min-height: 34px;
+	border: 0;
+	border-radius: 6px;
+	padding: 4px 8px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.fontPick:hover,
+.fontPick[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.fontSample {
+	flex: 1;
+	font-size: 15px;
+	font-size-adjust: 0.491;
+}
+
+.fontName {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	color: var(--semantic-color-text-secondary);
+	font-size: 12px;
+}
+
+.fontCheck {
+	flex: none;
+	display: grid;
+	width: 16px;
+	height: 16px;
+}
+
+.fontCheck > svg {
+	width: 16px;
+	height: 16px;
+}
+
+.fontRemove {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border: 0;
+	border-radius: 6px;
+	padding: 0;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+}
+
+.fontRemove:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.addFont {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+}
+
+.swatch:focus-visible,
+.addSwatch:focus-visible,
+.hue:focus-visible,
+.shade:focus-visible,
+.code:focus-visible,
+.fontPick:focus-visible,
+.fontRemove:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 1px;
+}

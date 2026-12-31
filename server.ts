@@ -25,7 +25,7 @@ import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { SessionRemoved } from "@earendil-works/pi-roam/v1/server/sessions";
 import { FONTS_MAX, FontData, FontId, FontName, Fonts, NOTES_MAX, Note, Notes } from "./contract.ts";
 import { notesPlugin } from "./plugin.ts";
-import { FontChoice, Swatches } from "./preferences.ts";
+import { FontChoice, Hidden, Swatches, TextChoice } from "./preferences.ts";
 
 const Whose = { person: PersonId, session: SessionId };
 
@@ -176,7 +176,9 @@ export default defineFacet((host) => {
 				constant(principal.kind === "person" ? allow({ person: principal.person }) : NOT_PERSON),
 		},
 	);
-	contribute(host, notesPlugin.id("look"), (self) => self.contribute(Preferences, [Swatches, FontChoice]));
+	contribute(host, notesPlugin.id("look"), (self) =>
+		self.contribute(Preferences, [Swatches, FontChoice, TextChoice, Hidden]),
+	);
 	contribute(host, notesPlugin.id("forget"), (self) => {
 		const store = self.get(Store, {});
 		self.contribute(SessionRemoved, async (session, ctx) => void (await store.forgetSession({ session }, ctx)));

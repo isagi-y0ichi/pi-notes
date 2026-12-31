@@ -8,12 +8,12 @@ import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcr
 import { useEffect, useRef, useState } from "react";
 import { Board, type BoardHost } from "./board.ts";
 import { setState } from "./boards.ts";
-import { AddNote } from "./commands.ts";
-import { type Note, NoteMention, Notes, subjectOf } from "./contract.ts";
+import { AddNote, HideNotes } from "./commands.ts";
+import { NOTES_MAX, type Note, NoteMention, Notes, subjectOf } from "./contract.ts";
 import { useNotesFont } from "./fonts.ts";
 import { messages } from "./messages.ts";
 import styles from "./notes.module.css";
-import { Swatches } from "./preferences.ts";
+import { Hidden, Swatches, TextChoice } from "./preferences.ts";
 
 export function NotesHere(props: ComposerButtonProps) {
 	const { session, conversation } = props.where;
@@ -38,8 +38,11 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 	const [board, setBoard] = useState<Board>();
 	const notes = held?.data.notes;
 
-	const latest = useRef({ insert, focus, held, saving });
-	latest.current = { insert, focus, held, saving };
+	const [hidden, setHidden] = usePreference(Hidden);
+	const looking = useAction();
+	const hide = (next: boolean) => void looking.overlap((ctx) => setHidden(next, ctx));
+	const latest = useRef({ insert, focus, held, saving, hide });
+	latest.current = { insert, focus, held, saving, hide };
 
 	useEffect(() => {
 		const words = {
@@ -54,6 +57,8 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 			removed: t("removed"),
 			undo: t("undo"),
 			notShown: t("notShown"),
+			full: t("full", NOTES_MAX),
+			pile: (count: number) => t("pile", count),
 		};
 		const put = (value: Parameters<typeof insert>[0]) => {
 			latest.current.insert(value);
@@ -68,6 +73,7 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 			reference: (note) => put([chipOf(note), " "]),
 			paste: (text) => put(text),
 			composer: () => mark.current?.closest("[data-composer]") ?? null,
+			reveal: () => latest.current.hide(false),
 			current: (key) => setState(session, { current: key }),
 		};
 		let shown: Board | undefined;
@@ -92,7 +98,9 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 
 	const [colors] = usePreference(Swatches);
 	const font = useNotesFont();
-	useEffect(() => board?.look(colors, font), [board, colors, font]);
+	const [text] = usePreference(TextChoice);
+	useEffect(() => board?.look(colors, font, text), [board, colors, font, text]);
+	useEffect(() => board?.hide(hidden), [board, hidden]);
 
 	useEffect(() => {
 		if (board !== undefined && notes !== undefined)
@@ -100,6 +108,7 @@ function SessionNotes({ where, insert, focus }: ComposerButtonProps & { readonly
 	}, [board, notes, conversation]);
 
 	useCommand(AddNote, board === undefined || held === undefined ? undefined : () => board.add());
+	useCommand(HideNotes, () => hide(!hidden));
 
 	const wrong = hold.kind === "failed" ? t("loadFailed") : saving.error === undefined ? undefined : t("notSaved");
 	return (

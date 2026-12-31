@@ -1,7 +1,7 @@
 // The colours: their own values, words that read on them, and adding one.
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { COLOR_NAMES, ink, paper, withColor } from "../colors.ts";
+import { COLOR_NAMES, hexOf, ink, paper, SHADES, shadeOf, withColor } from "../colors.ts";
 
 it("knows named and own colours, and falls back to the first", () => {
 	assert.equal(paper("Blue"), "#8dcbff");
@@ -20,4 +20,12 @@ it("adds a colour once, by its name where it has one", () => {
 	assert.equal(withColor(blue, "#8dcbff"), blue);
 	assert.deepEqual(withColor(blue, "#fdf3a4"), ["Blue", "Lemon"]);
 	assert.equal(withColor(blue, "nonsense"), blue);
+});
+
+it("mixes shades of a hue, and reads a typed code", () => {
+	assert.equal(shadeOf(0, 4), "#d03535");
+	for (let hue = 0; hue < 360; hue++)
+		for (const at of SHADES.keys()) assert.equal(hexOf(shadeOf(hue, at)), shadeOf(hue, at));
+	assert.equal(hexOf(" 20405A "), "#20405a");
+	assert.equal(hexOf("#fff"), undefined);
 });

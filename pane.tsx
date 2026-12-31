@@ -1,15 +1,26 @@
 // The notes of a session as a list beside the chat: search them, step through them, press one to go to it.
 
 import { Text } from "@earendil-works/elanor-react";
-import { SettingsIcon, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import {
+	ArrowDownwardIcon,
+	ArrowUpwardIcon,
+	SettingsIcon,
+	useAction,
+	useHeld,
+	useMessages,
+	VisibilityIcon,
+	VisibilityOffIcon,
+} from "@earendil-works/pi-roam/v1/web";
+import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
+import { type ComponentType, type KeyboardEvent, useState, useSyncExternalStore } from "react";
 import { stateOf, subscribe } from "./boards.ts";
-import { paper } from "./colors.ts";
 import { type Note, Notes } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { NoteList } from "./note-list.tsx";
 import styles from "./notes.module.css";
-import { openSettings } from "./settings.tsx";
+import { Hidden } from "./preferences.ts";
+import { openSettings } from "./settings/open.ts";
 
 const READ = ["notes"] as const;
 
@@ -43,53 +54,55 @@ export function NotesPaneView({ session, conversation }: SidePartProps<undefined
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys step the list from any control in it
 		<div className={styles.pane} onKeyDown={onKeyDown}>
-			<div className={styles.bar}>
-				<input
-					aria-label={t("search")}
-					className={styles.search}
-					onChange={(event) => setQuery(event.currentTarget.value)}
-					placeholder={t("search")}
-					type="search"
-					value={query}
-				/>
-				<button aria-label={t("previous")} className={styles.act} onClick={() => hop(-1)} type="button">
-					↑
-				</button>
-				<button aria-label={t("next")} className={styles.act} onClick={() => hop(1)} type="button">
-					↓
-				</button>
-				<button
-					aria-label={t("settings")}
-					className={styles.act}
-					onClick={openSettings}
-					title={t("settings")}
-					type="button"
-				>
-					<SettingsIcon />
-				</button>
-			</div>
+			<PaneBar onHop={hop} onQuery={setQuery} query={query} />
 			{hold.kind === "failed" && <Text role="alert">{t("loadFailed")}</Text>}
 			{hold.kind === "ready" && notes.length === 0 && (
 				<p className={styles.none}>{t(wanted === "" ? "empty" : "noMatch")}</p>
 			)}
-			<ul className={styles.list}>
-				{notes.map((note) => (
-					<li key={note.key}>
-						<button
-							aria-current={note.key === current}
-							className={styles.row}
-							onClick={() => void board?.go(note.key)}
-							type="button"
-						>
-							<span className={styles.dot} style={{ background: paper(note.color) }} />
-							<span className={styles.rowWords}>
-								<span className={styles.rowText}>{note.text || note.quote}</span>
-								<span className={styles.rowId}>~{note.id}</span>
-							</span>
-						</button>
-					</li>
-				))}
-			</ul>
+			<NoteList key={wanted} current={current} notes={notes} onPick={(key) => void board?.go(key)} />
 		</div>
+	);
+}
+
+/** The pane's head: the search, stepping, putting all notes away, and the settings. */
+function PaneBar(props: {
+	readonly query: string;
+	readonly onQuery: (query: string) => void;
+	readonly onHop: (by: 1 | -1) => void;
+}) {
+	const { query, onQuery, onHop } = props;
+	const { t } = useMessages(messages);
+	const [hidden, setHidden] = usePreference(Hidden);
+	const saving = useAction();
+	return (
+		<div className={styles.bar}>
+			<input
+				aria-label={t("search")}
+				className={styles.search}
+				onChange={(event) => onQuery(event.currentTarget.value)}
+				placeholder={t("search")}
+				type="search"
+				value={query}
+			/>
+			<div className={styles.barActs}>
+				<BarButton Icon={ArrowUpwardIcon} label={t("previous")} onPress={() => onHop(-1)} />
+				<BarButton Icon={ArrowDownwardIcon} label={t("next")} onPress={() => onHop(1)} />
+				<BarButton
+					Icon={hidden ? VisibilityOffIcon : VisibilityIcon}
+					label={t(hidden ? "showNotes" : "hideNotes")}
+					onPress={() => void saving.overlap((ctx) => setHidden(!hidden, ctx))}
+				/>
+				<BarButton Icon={SettingsIcon} label={t("settings")} onPress={openSettings} />
+			</div>
+		</div>
+	);
+}
+
+function BarButton(props: { readonly Icon: ComponentType; readonly label: string; readonly onPress: () => void }) {
+	const { Icon, label, onPress } = props;
+	return (
+		<button aria-label={label} className={styles.barAct} onClick={onPress} title={label} type="button">
+			<Icon />
+		</button>
 	);
 }

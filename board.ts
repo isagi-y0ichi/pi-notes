@@ -3,9 +3,13 @@
 
 import { COLOR_NAMES, COLORS, ink, paper } from "./colors.ts";
 import { NOTES_MAX, type Note, QUOTE_MAX, TEXT_MAX } from "./contract.ts";
+import { icon } from "./icons.ts";
 import styles from "./notes.module.css";
 import { el, Paper, SIZE } from "./paper.ts";
-import { findQuote, idFrom } from "./words.ts";
+import { pilesOf } from "./piles.ts";
+import type { TextLook } from "./preferences.ts";
+import { textStyle } from "./text-style.ts";
+import { idFrom, quoteFinder, SCALES } from "./words.ts";
 
 export type Words = Record<
 	| "addNote"
@@ -18,9 +22,10 @@ export type Words = Record<
 	| "remove"
 	| "removed"
 	| "undo"
-	| "notShown",
+	| "notShown"
+	| "full",
 	string
->;
+> & { readonly pile: (count: number) => string };
 
 export type BoardHost = {
 	readonly words: Words;
@@ -31,6 +36,8 @@ export type BoardHost = {
 	readonly paste: (text: string) => void;
 	/** The composer the notes can be dropped on. */
 	readonly composer: () => Element | null;
+	/** Notes put away are wanted again: one is gone to or added. */
+	readonly reveal: () => void;
 	/** The note stepped to or opened, for the pane's list. */
 	readonly current: (key: string | undefined) => void;
 };
@@ -53,6 +60,15 @@ type Shown = {
 	/** Pulled out of the edge it is tucked into where the chat leaves no room. */
 	out: boolean;
 	hover: boolean;
+	/** Its turn in the order notes were made and brought to the front. */
+	raised: number;
+	/** The front one of its pile, or alone. */
+	front: boolean;
+	/** In the page: near what shows. The others are only remembered. */
+	near: boolean;
+	/** Changed since it was drawn. */
+	stale: boolean;
+	readonly count: HTMLElement;
 };
 
 const GAP = 8;
@@ -61,6 +77,8 @@ const TAB = 14;
 const FULL_WIND = 3.2;
 const LEAST_WIND = 0.12;
 const PAGES_BACK = 40;
+/** How far above and below the view notes are in the page already, so none appears late in a quick scroll. */
+const MARGIN = 240;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -74,6 +92,8 @@ export class Board {
 	readonly #menu = el("div", styles.menu);
 	readonly #toast = el("div", styles.toast);
 	readonly #shown = new Map<string, Shown>();
+	/** Those in the page; only they are moved. */
+	readonly #near = new Set<Shown>();
 	readonly #off = new AbortController();
 	readonly #resized: ResizeObserver;
 	readonly #changed: MutationObserver;
@@ -82,6 +102,8 @@ export class Board {
 	#current: Shown | undefined;
 	#colors: readonly string[] = COLOR_NAMES;
 	#color = "Lemon";
+	#scale = 1;
+	#hidden = false;
 	#seq = 0;
 	#wind = 0;
 	#frame = 0;
@@ -157,12 +179,32 @@ export class Board {
 		this.#markSoon();
 	}
 
-	/** How the person set their notes: the swatches offered, and the font as CSS has it. */
-	look(colors: readonly string[], font: string): void {
-		this.#layer.style.setProperty("--notes-font", font);
+	/** How the person set their notes: the swatches offered, the font as CSS has it, and its size and place. */
+	look(colors: readonly string[], font: string, text: TextLook): void {
+		for (const [name, value] of Object.entries(textStyle(font, text))) this.#layer.style.setProperty(name, value);
+		if (this.#scale !== SCALES[text.size]) {
+			this.#scale = SCALES[text.size];
+			for (const shown of this.#shown.values()) this.#draw(shown);
+		}
 		this.#colors = colors.length === 0 ? COLOR_NAMES : colors;
 		if (!this.#colors.includes(this.#color)) this.#color = this.#colors[0]!;
 		this.#drawTools();
+	}
+
+	/** Puts all notes away with their marks in the text, or shows them again. */
+	hide(hidden: boolean): void {
+		if (hidden === this.#hidden) return;
+		if (hidden && this.#open !== undefined) this.#finish();
+		if (hidden) this.#choose(undefined);
+		this.#hidden = hidden;
+		this.#cull();
+		this.#markSoon();
+	}
+
+	#reveal(): void {
+		if (!this.#hidden) return;
+		this.hide(false);
+		this.#host.reveal();
 	}
 
 	/** Starts a note in the middle of what shows (the command). */
@@ -176,6 +218,7 @@ export class Board {
 	async go(key: string): Promise<void> {
 		const shown = this.#shown.get(key);
 		if (shown === undefined) return;
+		this.#reveal();
 		if (this.#open !== undefined) this.#finish();
 		this.#choose(shown);
 		for (let page = 0; this.#row(shown.note.anchor) === undefined; page++) {
@@ -216,8 +259,18 @@ export class Board {
 			tilt: 0,
 			out: false,
 			hover: false,
+			raised: this.#seq,
+			front: true,
+			near: false,
+			stale: true,
+			count: el("span", styles.count),
 		};
 		const { root } = shown.paper;
+		shown.count.setAttribute("aria-hidden", "true");
+		// Not a press on the note, which would open or drag it.
+		shown.count.addEventListener("pointerdown", (event) => event.stopPropagation());
+		shown.count.addEventListener("click", () => this.#flip(shown));
+		root.append(shown.count);
 		root.dataset.note = note.key;
 		root.addEventListener("pointerdown", (event) => this.#grab(event, shown));
 		root.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && this.#hover(shown, true));
@@ -231,23 +284,102 @@ export class Board {
 			this.#write(shown);
 		});
 		this.#shown.set(note.key, shown);
-		this.#layer.append(root);
-		this.#draw(shown);
 		return shown;
 	}
 
-	#draw({ note, paper: sheet }: Shown): void {
-		sheet.draw(note, paper(note.color), ink(note.color));
+	#draw(shown: Shown): void {
+		shown.stale = !shown.near;
+		if (shown.stale) return;
+		const { note, paper: sheet } = shown;
+		sheet.draw(note, paper(note.color), ink(note.color), this.#scale);
+	}
+
+	/** Puts the front note of a pile to its back. */
+	#flip(front: Shown): void {
+		const { side } = front.note;
+		const pile = pilesOf(this.#piled()).find(([first]) => first.shown === front);
+		if (pile === undefined || pile.length < 2) return;
+		front.raised = pile.at(-1)!.raised - 1;
+		front.out = false;
+		const next = pile[1]!.shown;
+		next.hover = side === next.note.side && front.hover;
+		front.hover = false;
+		this.#arrange();
+		if (next.hover) this.#aim(next);
+	}
+
+	/** What piles are made of: every note in its place. One being written or held is on its own. */
+	#piled() {
+		const { left, right, width } = this.#room();
+		const spare = { left: left - SIZE - 2 * GAP, right: width - right - SIZE - 2 * GAP };
+		return [...this.#shown.values()]
+			.filter((shown) => shown.placed && !shown.held && shown !== this.#open)
+			.map((shown) => ({
+				shown,
+				side: shown.note.side,
+				across: Math.max(0, spare[shown.note.side]) * shown.note.inset,
+				down: shown.homeY,
+				raised: shown.raised,
+			}));
+	}
+
+	/** Finds the piles again, and what of them belongs in the page. */
+	#arrange(): void {
+		for (const shown of this.#shown.values()) shown.front = true;
+		for (const [first, ...under] of pilesOf(this.#piled())) {
+			const { root } = first.shown.paper;
+			for (const { shown } of under) shown.front = false;
+			if (under.length === 0) delete root.dataset.pile;
+			else {
+				root.dataset.pile = String(under.length + 1);
+				first.shown.count.textContent = String(under.length + 1);
+				first.shown.count.title = this.#host.words.pile(under.length + 1);
+			}
+		}
+		this.#cull();
+	}
+
+	/** Keeps only the notes near the view in the page. Runs within a scroll's event, before that frame is drawn. */
+	#cull(): void {
+		const origin = this.#layer.getBoundingClientRect().top;
+		const top = this.#scroller.getBoundingClientRect().top - origin - MARGIN;
+		const bottom = top + this.#scroller.clientHeight + 2 * MARGIN;
+		for (const shown of this.#shown.values()) {
+			const { root } = shown.paper;
+			const inView = shown.placed && shown.homeY + SIZE > top && shown.homeY < bottom;
+			const wanted =
+				shown === this.#open || shown.held || (!this.#hidden && inView && (shown.front || shown === this.#current));
+			if (wanted) {
+				root.style.setProperty("--raised", String(shown.raised));
+				root.dataset.side = shown.note.side;
+			}
+			if (wanted === shown.near) continue;
+			shown.near = wanted;
+			if (wanted) {
+				this.#near.add(shown);
+				if (shown.stale) this.#draw(shown);
+				shown.paper.step(performance.now() / 1000, 0.001, 0, 0, false, false);
+				this.#put(shown);
+				this.#layer.append(root);
+			} else {
+				this.#near.delete(shown);
+				root.remove();
+				shown.hover = false;
+				[shown.x, shown.y, shown.vx, shown.vy] = [shown.homeX, shown.homeY, 0, 0];
+			}
+		}
 	}
 
 	#take(shown: Shown): void {
 		this.#shown.delete(shown.note.key);
+		this.#near.delete(shown);
 		shown.paper.root.remove();
 		if (this.#open === shown) {
 			this.#open = undefined;
 			this.#tools.hidePopover();
 		}
 		if (this.#current === shown) this.#choose(undefined);
+		this.#arrange();
 	}
 
 	#hover(shown: Shown, hover: boolean): void {
@@ -264,15 +396,21 @@ export class Board {
 		}
 		if (shown !== undefined) {
 			shown.out = true;
+			shown.raised = ++this.#seq;
 			this.#aim(shown);
 		}
+		if (before !== shown) this.#arrange();
 		this.#host.current(shown?.note.key);
 	}
 
 	/** Makes a note at height `clientY`, in the hand to write; the emptier side where the wanted spot is taken. */
 	#make(color: string, clientY: number, wanted: "left" | "right", quote: string, anchor?: HTMLElement): void {
 		if (this.#open !== undefined) this.#finish();
-		if (this.#shown.size >= NOTES_MAX) return;
+		if (this.#shown.size >= NOTES_MAX) {
+			this.#say(this.#host.words.full);
+			return;
+		}
+		this.#reveal();
 		this.#color = color;
 		const top = clientY - this.#layer.getBoundingClientRect().top - 14;
 		const free = (side: string, y: number) =>
@@ -332,19 +470,22 @@ export class Board {
 		const { height } = this.#content.getBoundingClientRect();
 		const top = this.#content.getBoundingClientRect().top - origin.top;
 		const lowest = top + Math.max(height, this.#scroller.clientHeight) - SIZE - GAP;
+		const room = this.#room();
+		// Many notes stick to one row: each is looked up once.
+		const rows = new Map<string, number | undefined>();
 		for (const shown of this.#shown.values()) {
-			const row = this.#row(shown.note.anchor);
-			shown.paper.root.hidden = row === undefined && !shown.held;
+			const { anchor } = shown.note;
+			if (!rows.has(anchor)) {
+				const box = this.#row(anchor)?.getBoundingClientRect();
+				rows.set(anchor, box === undefined ? undefined : box.top - origin.top);
+			}
+			const row = rows.get(anchor);
 			if (row === undefined) {
 				shown.placed = false;
 				continue;
 			}
-			const y = clamp(
-				row.getBoundingClientRect().top - origin.top + shown.note.offset,
-				top + GAP,
-				Math.max(top + GAP, lowest),
-			);
-			const x = this.#sideX(shown);
+			const y = clamp(row + shown.note.offset, top + GAP, Math.max(top + GAP, lowest));
+			const x = this.#sideX(shown, room);
 			if (!shown.placed) {
 				[shown.x, shown.y] = [x, y];
 				shown.placed = true;
@@ -354,6 +495,7 @@ export class Board {
 			}
 			[shown.homeX, shown.homeY] = [x, y];
 		}
+		this.#arrange();
 		this.#wake();
 	}
 
@@ -369,8 +511,7 @@ export class Board {
 		};
 	}
 
-	#sideX(shown: Shown): number {
-		const { left, right, width } = this.#room();
+	#sideX(shown: Shown, { left, right, width } = this.#room()): number {
 		const out = shown.out || shown.hover || shown === this.#open;
 		if (shown.note.side === "left") {
 			const spare = left - SIZE - 2 * GAP;
@@ -400,7 +541,9 @@ export class Board {
 		this.#scrolledAt = now;
 		this.#scrollTop = this.#scroller.scrollTop;
 		if (this.#menu.matches(":popover-open")) this.#menu.hidePopover();
-		if (this.#shown.size > 0) this.#wake();
+		if (this.#shown.size === 0) return;
+		this.#cull();
+		this.#wake();
 	}
 
 	#wake(): void {
@@ -414,10 +557,10 @@ export class Board {
 		this.#last = now;
 		this.#wind *= Math.exp(-dt / 0.32);
 		let moving = this.#wind > 0.004;
-		const held = [...this.#shown.values()].some((shown) => shown.held);
+		const held = [...this.#near].some((shown) => shown.held);
 		const origin = held ? this.#layer.getBoundingClientRect() : undefined;
 		let n = 0;
-		for (const shown of this.#shown.values()) {
+		for (const shown of this.#near) {
 			n++;
 			if (!shown.placed && !shown.held) continue;
 			shown.gust *= Math.exp(-dt / 0.28);
@@ -495,6 +638,8 @@ export class Board {
 					// Finishing removes a note left empty.
 					if (!this.#shown.has(shown.note.key)) return done.abort();
 					shown.held = true;
+					// The rest of its pile stays, with a front of its own.
+					this.#arrange();
 					root.popover = "manual";
 					root.showPopover();
 				}
@@ -526,6 +671,7 @@ export class Board {
 				if (overComposer()) this.#host.reference(shown.note);
 				else this.#drop(shown);
 			}
+			this.#arrange();
 			this.#wake();
 		};
 		addEventListener("pointerup", end, on);
@@ -555,6 +701,7 @@ export class Board {
 		if (this.#open !== undefined) this.#finish();
 		this.#open = shown;
 		this.#choose(shown);
+		this.#arrange();
 		const { root } = shown.paper;
 		root.dataset.open = "";
 		const words = el("textarea", styles.field);
@@ -611,6 +758,7 @@ export class Board {
 		shown.gust = 0.3;
 		this.#draw(shown);
 		this.#aim(shown);
+		this.#arrange();
 		this.#host.save(shown.note);
 	}
 
@@ -658,8 +806,12 @@ export class Board {
 
 	#drawTools(): void {
 		const { words } = this.#host;
-		const act = (label: string, run: (shown: Shown) => void) => {
-			const button = el("button", styles.act, label);
+		const act = (shape: Parameters<typeof icon>[0], label: string, run: (shown: Shown) => void) => {
+			const button = el("button", styles.tool);
+			button.append(icon(shape));
+			button.title = label;
+			button.setAttribute("aria-label", label);
+			button.dataset.tool = shape;
 			button.type = "button";
 			button.addEventListener("click", () => this.#open !== undefined && run(this.#open));
 			return button;
@@ -672,14 +824,16 @@ export class Board {
 		const acts = el("div", styles.acts);
 		acts.append(
 			act(
+				"mention",
 				words.reference,
 				give((note) => this.#host.reference(note)),
 			),
 			act(
+				"paste",
 				words.paste,
 				give((note) => this.#host.paste([note.quote && `> ${note.quote}\n\n`, note.text].join(""))),
 			),
-			act(words.remove, (shown) => this.#delete(shown)),
+			act("remove", words.remove, (shown) => this.#delete(shown)),
 		);
 		const swatches = this.#swatches((color) => {
 			const shown = this.#open;
@@ -797,20 +951,27 @@ export class Board {
 	/** Marks with the browser's highlights, which draw over the transcript without changing its elements. */
 	#mark(): void {
 		this.#unmark();
-		if (CSS.highlights === undefined) return;
-		for (const { note } of this.#shown.values()) {
-			if (note.quote === "") continue;
+		if (CSS.highlights === undefined || this.#hidden) return;
+		// Quotes of one row are looked for in one reading of it.
+		const read = new Map<string, { readonly nodes: Text[]; readonly find: ReturnType<typeof quoteFinder> }>();
+		const textOf = (anchor: string) => {
+			const known = read.get(anchor);
+			if (known !== undefined) return known;
 			const nodes: Text[] = [];
 			// A selection may run on into the rows below.
-			let row: Element | null | undefined = this.#row(note.anchor);
+			let row: Element | null | undefined = this.#row(anchor);
 			for (let i = 0; i < 6 && row != null; i++, row = row === this.#content ? null : row.nextElementSibling) {
 				const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
 				while (walker.nextNode()) nodes.push(walker.currentNode as Text);
 			}
-			const found = findQuote(
-				nodes.map((node) => node.data),
-				note.quote,
-			);
+			const made = { nodes, find: quoteFinder(nodes.map((node) => node.data)) };
+			read.set(anchor, made);
+			return made;
+		};
+		for (const { note } of this.#shown.values()) {
+			if (note.quote === "") continue;
+			const { nodes, find } = textOf(note.anchor);
+			const found = find(note.quote);
 			if (found === undefined) continue;
 			const range = document.createRange();
 			range.setStart(nodes[found.from[0]]!, found.from[1]);

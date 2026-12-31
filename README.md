@@ -1,50 +1,57 @@
 # Notes
 
-Sticky notes on the sides of a chat, a plugin for [Pi Roam](https://www.npmjs.com/package/@earendil-works/pi-roam).
+Sticky notes on the sides of your [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam) chats. Quote what the
+agent said, drag notes around, and drop one on the message box to hand it to the agent.
 
-![A note tucked beside a chat, with its quote marked in the text](docs/notes.png)
+[![Adding a note, quoting text, dragging it across and dropping it on the message](docs/demo.gif)](docs/demo.mp4)
+
+[Watch it in full quality](docs/demo.mp4). The demo runs on a throwaway Pi with made-up data and scripted answers.
 
 ## Install
 
-With Pi Roam running:
+You need [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam) 1.12 or later. On the Plugins page choose
+**Add plugin**, or run this while Pi Roam is running:
 
 ```sh
-git clone https://github.com/isagi-y0ichi/pi-notes
-pi-roam plugin install "$PWD/pi-notes"
+pi-roam plugin install git:github.com/isagi-y0ichi/pi-notes
 ```
 
-## Use
+To update it later: `pi-roam plugin update git:github.com/isagi-y0ichi/pi-notes`.
 
-- **Add:** two-finger click (right-click) in the chat, then "Add note" or a colour. ⌘K has "Add note" too.
-  Shift with the click gives the browser's own menu; links, pictures and fields always keep theirs.
-- **Quote:** select text first. The note carries it, and the text stays marked in the chat.
-- **Write:** click a note. Enter or a click elsewhere saves, Shift+Enter starts a line, and an empty note goes away.
-- **Move:** drag it. It sticks to the nearer side, and to the message beside it. Where the margin is too narrow it
-  tucks into the edge and slides out under the pointer.
-- **Give it to the agent:** type `~` in the message, drop the note on the message box, or press Reference. The agent
-  reads the note's words and its quote. Paste text puts the words in the message instead.
-- **Step through:** the Notes pane, from the "+" of the session's tabs. ↑ and ↓ go from note to note.
+## What it does
 
-Notes flutter with the speed of the scroll. With the system's "reduce motion" on, they stay still.
+- **Add a note.** Right-click (two-finger click) in the chat and pick "Add note" or a colour. ⌘K has "Add note" too.
+- **Quote.** Select text first. The note carries the quote, and the text stays marked in the chat.
+- **Move it.** Drag a note to either side. It sticks to the message beside it and flutters as you scroll.
+- **Hand it to the agent.** Drop the note on the message box, type `~`, or press @ under an open note. The agent reads the
+  note and its quote.
+- **Find it again.** The Notes pane, under the "+" of the session's tabs, lists them all. Search, or step with ↑ and ↓.
+- **Pile them up.** Notes on one spot show as a pile with a count. Press the count for the next.
+- **Put them away.** The eye in the pane hides every note until you want them back.
 
-## Colours and font
+![Two notes beside a chat, one with its quote marked in the text](docs/notes.png)
 
-Your settings have a Notes section (the account menu, or the gear in the Notes pane):
+### Writing
 
-- **Colours:** add any colour, or press one to take it off. Words turn light on a dark one. Notes keep their colour
-  even after it is taken off.
+Click a note to write. Enter or a click elsewhere saves, Shift+Enter starts a new line, and an empty note goes away.
+Shift with a right-click gives the browser's own menu.
+
+### Make it yours
+
+The gear in the Notes pane opens the settings:
+
+- **Colours:** press + to mix one, or press a colour to take it off. Words turn light on a dark note.
+- **Text:** the size, and where it stands on the note.
 - **Font:** the handwriting it comes with, Pi Roam's own, or your own WOFF2, WOFF, TTF or OTF of at most 1 MB.
 
-![The Notes section of the settings](docs/settings.png)
-
-Both are yours alone and follow you to every browser.
+![Mixing a new note colour in the settings](docs/settings.png)
 
 ## Good to know
 
-- Notes are yours alone, kept by your Pi per session, at most 200 each. The agent sees only those you reference.
-- A reference is a snapshot: changing the note later doesn't change a message already written.
-- A note's id comes from its first words and never changes.
-- Deleting a session for good deletes its notes; archiving keeps them.
+- Notes are yours alone, kept by your own Pi. The agent sees only the ones you hand it.
+- Handing over a note is a snapshot: changing the note later doesn't change a message already sent.
+- A session holds up to 200 notes. Deleting a session for good deletes its notes; archiving keeps them.
+- With the system's "reduce motion" on, notes stay still.
 
 ## Develop
 
@@ -59,4 +66,7 @@ the store, `worker.ts` what the agent reads. The board finds the chat by Pi Roam
 `data-scroll-anchor` and `data-composer` attributes, which are not part of its plugin API: look there first if a Pi
 Roam update breaks it. Tested with Pi Roam 1.12.0.
 
-The handwriting is [Shantell Sans](https://github.com/arrowtype/shantell-sans), under the [SIL Open Font License](fonts/LICENSE).
+## License
+
+[MIT](LICENSE). The handwriting is [Shantell Sans](https://github.com/arrowtype/shantell-sans), under the
+[SIL Open Font License](fonts/LICENSE). This is a community plugin, not made or endorsed by Earendil.

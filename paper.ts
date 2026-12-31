@@ -1,6 +1,7 @@
 // One note as a sheet of paper: strips hinged one below the other, glued along the top, bent by the wind.
 
 import styles from "./notes.module.css";
+import { sizeFor } from "./words.ts";
 
 export const SIZE = 160;
 const STRIPS = [25, 27, 27, 27, 27, 27];
@@ -54,12 +55,12 @@ export class Paper {
 		});
 	}
 
-	draw(face: Face, color: string, words: string): void {
+	draw(face: Face, color: string, words: string, scale: number): void {
 		this.root.style.setProperty("--ink", words);
 		this.root.style.setProperty("--paper", color);
 		this.root.setAttribute("aria-label", face.text || face.quote);
 		this.#pages.forEach((page, i) => {
-			page.replaceChildren(...drawFace(face));
+			page.replaceChildren(...drawFace(face, scale));
 			// The strips repeat one face: a screen reader reads the note's label.
 			page.setAttribute("aria-hidden", "true");
 			page.dataset.strip = String(i);
@@ -90,9 +91,10 @@ export class Paper {
 	}
 }
 
-function drawFace({ id, text, quote }: Face): HTMLElement[] {
+function drawFace({ id, text, quote }: Omit<Face, "color">, scale: number): HTMLElement[] {
 	const length = text.length + (quote === "" ? 0 : 34);
-	const body = el("div", `${styles.body} ${length > 90 ? styles.tiny : length > 32 ? styles.small : ""}`);
+	const body = el("div", styles.body);
+	body.style.fontSize = `${sizeFor(length, scale)}px`;
 	if (quote !== "") body.append(el("div", styles.quote, quote));
 	body.append(el("div", styles.words, text));
 	return [el("div", styles.glue, id === "" ? "" : `~${id}`), body];

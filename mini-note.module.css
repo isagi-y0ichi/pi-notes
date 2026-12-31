@@ -1,0 +1,53 @@
+.mini {
+	flex: none;
+	display: block;
+	position: relative;
+	width: var(--size);
+	height: var(--size);
+	transform: rotate(var(--tilt));
+	filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+	transition: transform 0.15s;
+}
+
+button:hover > .mini {
+	transform: rotate(0deg) scale(1.08);
+}
+
+/* The paper, its corner cut off where the fold is. */
+.mini::before {
+	--line: color-mix(in srgb, var(--ink) 50%, transparent);
+	content: "";
+	position: absolute;
+	inset: 0;
+	clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%);
+	background:
+		linear-gradient(rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.09)) 0 0 / 100% 18% no-repeat,
+		linear-gradient(var(--line), var(--line)) 40% 41% / 64% 6% no-repeat,
+		linear-gradient(var(--line), var(--line)) 40% 59% / 64% 6% no-repeat,
+		linear-gradient(var(--line), var(--line)) 23% 77% / 34% 6% no-repeat,
+		var(--paper);
+}
+
+.mini[data-plain]::before {
+	background:
+		linear-gradient(rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.09)) 0 0 / 100% 18% no-repeat,
+		var(--paper);
+}
+
+/* The fold itself, the darker back of the sheet. */
+.mini::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 30%;
+	height: 30%;
+	clip-path: polygon(0 0, 100% 0, 0 100%);
+	background: color-mix(in srgb, var(--paper) 74%, #000);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mini {
+		transition: none;
+	}
+}

@@ -1,91 +1,18 @@
-// The Notes section of the person's own settings: the swatches and the font, each with what the person adds.
+// The fonts notes can be written in: the plugin's, Pi Roam's, and those the person adds.
 
-import { Button, Text } from "@earendil-works/elanor-react";
-import { RowHeading, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { MeModalRoute, meRoute } from "@earendil-works/pi-roam/v1/web/chrome";
-import { openModalRoute } from "@earendil-works/pi-roam/v1/web/kit";
+import { Button } from "@earendil-works/elanor-react";
+import { CheckIcon, CloseSmallIcon, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useRef, useState } from "react";
-import { COLOR_NAMES, ink, paper, withColor } from "./colors.ts";
-import { FONT_BYTES_MAX, FONTS_MAX, Fonts, SWATCHES_MAX } from "./contract.ts";
-import { addFace, base64Of, useFontFamily } from "./fonts.ts";
-import { messages } from "./messages.ts";
-import styles from "./notes.module.css";
-import { FontChoice, Swatches } from "./preferences.ts";
-
-export const SETTINGS_SECTION = "notes";
-
-export function openSettings(): void {
-	openModalRoute(MeModalRoute, meRoute.format({ kind: "section", name: SETTINGS_SECTION }));
-}
-
-export function NotesSettings() {
-	return (
-		<div className={styles.settings}>
-			<ColorSettings />
-			<FontSettings />
-		</div>
-	);
-}
-
-function ColorSettings() {
-	const { t } = useMessages(messages);
-	const [colors, setColors] = usePreference(Swatches);
-	const saving = useAction();
-	const [picked, setPicked] = useState("#c5e86c");
-	const save = (next: readonly string[]) => void saving.overlap((ctx) => setColors([...next], ctx));
-	const added = withColor(colors, picked);
-	const usual = colors.length === COLOR_NAMES.length && colors.every((color, at) => color === COLOR_NAMES[at]);
-	return (
-		<section>
-			<RowHeading>{t("colors")}</RowHeading>
-			<ul className={styles.colorList}>
-				{colors.map((color) => (
-					<li key={color}>
-						<button
-							aria-label={t("removeColor", color)}
-							className={styles.colorCard}
-							disabled={colors.length === 1}
-							onClick={() => save(colors.filter((other) => other !== color))}
-							style={{ background: paper(color), color: ink(color) }}
-							title={t("removeColor", color)}
-							type="button"
-						>
-							×
-						</button>
-					</li>
-				))}
-			</ul>
-			<div className={styles.settingsRow}>
-				<input
-					aria-label={t("newColor")}
-					className={styles.colorInput}
-					onChange={(event) => setPicked(event.currentTarget.value)}
-					type="color"
-					value={picked}
-				/>
-				<Button
-					hierarchy="secondary"
-					disabled={added === colors || colors.length >= SWATCHES_MAX}
-					onClick={() => save(added)}
-				>
-					{t("addColor")}
-				</Button>
-				{!usual && (
-					<Button onClick={() => save(COLOR_NAMES)} hierarchy="tertiary">
-						{t("resetColors")}
-					</Button>
-				)}
-			</div>
-			<p className={styles.hint}>{t("colorsHint")}</p>
-			{saving.error !== undefined && <Text role="alert">{t("lookNotSaved")}</Text>}
-		</section>
-	);
-}
+import { FONT_BYTES_MAX, FONTS_MAX, Fonts } from "../contract.ts";
+import { addFace, base64Of, useFontFamily } from "../fonts.ts";
+import { messages } from "../messages.ts";
+import { FontChoice } from "../preferences.ts";
+import styles from "./settings.module.css";
 
 const READ = ["fonts"] as const;
 
-function FontSettings() {
+export function FontPicker() {
 	const { t } = useMessages(messages);
 	const [choice, setChoice] = usePreference(FontChoice);
 	const hold = useHeld(Fonts, {}, READ);
@@ -120,8 +47,7 @@ function FontSettings() {
 		});
 
 	return (
-		<section>
-			<RowHeading>{t("font")}</RowHeading>
+		<div className={styles.fonts}>
 			<ul className={styles.fontList}>
 				<FontRow chosen={shown === "hand"} id="hand" name="Shantell Sans" onPick={pick} />
 				<FontRow chosen={shown === "page"} id="page" name={t("pageFont")} onPick={pick} />
@@ -142,20 +68,33 @@ function FontSettings() {
 				ref={file}
 				type="file"
 			/>
-			<div className={styles.settingsRow}>
+			<div className={styles.addFont}>
 				<Button
+					className={styles.small}
 					hierarchy="secondary"
 					disabled={held === undefined || fonts.length >= FONTS_MAX}
 					onClick={() => file.current?.click()}
 				>
 					{t("addFont")}
 				</Button>
+				<span className={styles.hint}>{t("fontHint")}</span>
 			</div>
-			<p className={styles.hint}>{t("fontHint")}</p>
-			{refused !== undefined && <Text role="alert">{t(refused)}</Text>}
-			{hold.kind === "failed" && <Text role="alert">{t("fontsFailed")}</Text>}
-			{saving.error !== undefined && <Text role="alert">{t("lookNotSaved")}</Text>}
-		</section>
+			{refused !== undefined && (
+				<p className={styles.error} role="alert">
+					{t(refused)}
+				</p>
+			)}
+			{hold.kind === "failed" && (
+				<p className={styles.error} role="alert">
+					{t("fontsFailed")}
+				</p>
+			)}
+			{saving.error !== undefined && (
+				<p className={styles.error} role="alert">
+					{t("lookNotSaved")}
+				</p>
+			)}
+		</div>
 	);
 }
 
@@ -183,16 +122,17 @@ function FontRow(props: {
 					{t("fontSample")}
 				</span>
 				<span className={styles.fontName}>{name}</span>
+				<span className={styles.fontCheck}>{chosen && <CheckIcon />}</span>
 			</button>
 			{onRemove !== undefined && (
 				<button
 					aria-label={t("removeFont", name)}
-					className={styles.act}
+					className={styles.fontRemove}
 					onClick={() => onRemove(id)}
 					title={t("removeFont", name)}
 					type="button"
 				>
-					×
+					<CloseSmallIcon />
 				</button>
 			)}
 		</li>

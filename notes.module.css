@@ -25,14 +25,54 @@
 	perspective: 620px;
 	color: var(--ink, #1b1b1d);
 	outline-offset: 5px;
+	/* The front of a pile over what is below it; set by the board. */
+	z-index: var(--raised, 0);
 	cursor: grab;
 	touch-action: none;
 	user-select: none;
 	-webkit-user-select: none;
 }
 
+/* The sheet behind the front one of a pile. */
+.note[data-pile]::before {
+	content: "";
+	position: absolute;
+	inset: 2px 1px 0;
+	background: color-mix(in srgb, var(--paper) 88%, #000);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+	transform: rotate(4.5deg);
+}
+
+/* On the corner that shows when the note is tucked into the edge. */
+.count {
+	display: none;
+	position: absolute;
+	top: -7px;
+	min-width: 20px;
+	height: 20px;
+	border-radius: 10px;
+	padding: 0 6px;
+	background: var(--semantic-color-text-primary);
+	color: var(--semantic-color-background-surface);
+	font: 600 11px / 20px var(--semantic-font-family-ui, sans-serif);
+	text-align: center;
+	cursor: pointer;
+}
+
+.note[data-pile]:not([data-open]) > .count {
+	display: block;
+}
+
+.note[data-side="right"] > .count {
+	left: -8px;
+}
+
+.note[data-side="left"] > .count {
+	right: -8px;
+}
+
 .note:hover {
-	z-index: 1;
+	z-index: 1000001;
 }
 
 .note:focus-visible {
@@ -40,7 +80,7 @@
 }
 
 .note[data-open] {
-	z-index: 2;
+	z-index: 1000002;
 }
 
 /* In the hand it is in the top layer: over the composer and every pane. */
@@ -108,9 +148,7 @@
 	height: 25px;
 	padding: 0 9px;
 	background: rgb(0 0 0 / 0.05);
-	font:
-		12.5px / 25px "Isagi Notes Hand",
-		cursive;
+	font: 12.5px / 25px var(--notes-font, "Isagi Notes Hand", cursive);
 	text-align: right;
 	white-space: nowrap;
 	overflow: hidden;
@@ -123,12 +161,10 @@
 	inset: 25px 0 0;
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	justify-content: var(--notes-down, center);
 	padding: 6px 12px 10px;
-	font:
-		19px / 1.22 "Isagi Notes Hand",
-		cursive;
-	text-align: center;
+	font: 19px / 1.22 var(--notes-font, "Isagi Notes Hand", cursive);
+	text-align: var(--notes-across, center);
 	overflow-wrap: anywhere;
 }
 
@@ -137,14 +173,6 @@
 .words,
 .field {
 	font-size-adjust: 0.491;
-}
-
-.small {
-	font-size: 16px;
-}
-
-.tiny {
-	font-size: 13px;
 }
 
 .words {
@@ -176,15 +204,14 @@
 	width: 100%;
 	margin: 0;
 	border: 0;
-	padding: 8px 0 0;
+	padding: 0;
 	outline: 0;
 	resize: none;
 	background: none;
 	color: inherit;
-	font:
-		16px / 1.22 "Isagi Notes Hand",
-		cursive;
-	text-align: center;
+	font: calc(16px * var(--notes-scale, 1)) / 1.22 var(--notes-font, "Isagi Notes Hand", cursive);
+	text-align: var(--notes-across, center);
+	align-content: var(--notes-down, center);
 	cursor: text;
 	touch-action: auto;
 	user-select: text;
@@ -236,7 +263,37 @@
 }
 
 .acts {
-	justify-content: space-between;
+	gap: 2px;
+	margin-block-start: 4px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: 4px;
+}
+
+.tool {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border: 0;
+	border-radius: 8px;
+	padding: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.tool > svg {
+	width: 18px;
+	height: 18px;
+}
+
+/* Apart from the others, so it isn't pressed for one of them. */
+.tool[data-tool="remove"] {
+	margin-inline-start: auto;
+}
+
+.tool[data-tool="remove"]:hover {
+	color: var(--semantic-color-text-negative);
 }
 
 .swatch {
@@ -282,11 +339,15 @@
 	cursor: pointer;
 }
 
-.act:hover {
+.act:hover,
+.tool:hover,
+.barAct:hover {
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
 
 .act:focus-visible,
+.tool:focus-visible,
+.barAct:focus-visible,
 .swatch:focus-visible,
 .row:focus-visible {
 	outline: 2px solid var(--semantic-color-focus-ring);
@@ -307,21 +368,53 @@
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	height: 100%;
-	padding: 12px;
+	/* As high as its place, never as its list: the list scrolls in it, under the search. */
+	flex: 1 1 0;
+	min-height: 180px;
+	container-type: size;
+	padding: 12px clamp(6px, 4%, 12px);
 	color: var(--semantic-color-text-primary);
 	font: 14px / 1.4 var(--semantic-font-family-ui, sans-serif);
 }
 
+/* Where the search would get too short, the buttons go below it. */
 .bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.barActs {
 	display: flex;
 	gap: 2px;
 }
 
+/* Square, its icon in the middle, so the row lines up. */
+.barAct {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: 6px;
+	padding: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.barAct > svg {
+	display: block;
+	width: 17px;
+	height: 17px;
+}
+
 .search {
-	flex: 1;
+	flex: 1 1 110px;
 	min-width: 0;
-	height: 36px;
+	height: 32px;
 	border: 1px solid var(--semantic-color-border-secondary);
 	border-radius: 8px;
 	padding: 0 10px;
@@ -347,7 +440,8 @@
 
 .row {
 	display: flex;
-	gap: 11px;
+	align-items: center;
+	gap: 12px;
 	width: 100%;
 	border: 0;
 	border-radius: 8px;
@@ -364,14 +458,6 @@
 	background: var(--semantic-color-background-fill-ghost-neutral-hover);
 }
 
-.dot {
-	flex: none;
-	width: 15px;
-	height: 15px;
-	margin-top: 2px;
-	border-radius: 2px;
-}
-
 .rowWords {
 	min-width: 0;
 }
@@ -385,119 +471,48 @@
 }
 
 .rowId {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: var(--semantic-color-text-secondary);
 	font-size: 13px;
 }
 
-.settings {
-	display: flex;
-	flex-direction: column;
-	gap: 24px;
-	max-width: 520px;
-	padding-block-start: 12px;
-	color: var(--semantic-color-text-primary);
-	font: 14px / 1.4 var(--semantic-font-family-ui, sans-serif);
-}
-
-.colorList,
-.fontList {
-	margin: 8px 0 12px;
-	padding: 0;
-	list-style: none;
-}
-
-.colorList {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-
-/* A small note of its colour. */
-.colorCard {
-	width: 44px;
-	height: 44px;
-	border: 0;
-	border-radius: 2px;
-	padding: 0;
-	box-shadow: 0 2px 5px rgb(0 0 0 / 0.18);
-	font: 18px / 1 var(--semantic-font-family-ui, sans-serif);
-	cursor: pointer;
-}
-
-.colorCard:disabled {
-	cursor: default;
-}
-
-.colorCard:focus-visible,
-.colorInput:focus-visible,
-.fontPick:focus-visible {
-	outline: 2px solid var(--semantic-color-focus-ring);
-	outline-offset: 2px;
-}
-
-.settingsRow {
+.pages {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px;
-}
-
-.colorInput {
-	width: 44px;
-	height: 32px;
-	border: 0;
-	padding: 0;
-	background: none;
-	cursor: pointer;
-}
-
-.hint {
-	margin: 8px 0 0;
-	color: var(--semantic-color-text-secondary);
+	justify-content: space-between;
+	gap: 2px 8px;
+	border-block-start: 1px solid var(--semantic-color-border-secondary);
+	padding-block-start: 8px;
 	font-size: 13px;
+	font-variant-numeric: tabular-nums;
 }
 
-.fontRow {
+.pagesCount {
+	color: var(--semantic-color-text-secondary);
+}
+
+.pagesTurn {
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	white-space: nowrap;
 }
 
-.fontPick {
-	flex: 1;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 2px 16px;
-	min-width: 0;
-	border: 1px solid transparent;
-	border-radius: 8px;
-	padding: 9px 12px;
+.barAct:disabled {
 	background: none;
-	color: inherit;
-	font: inherit;
-	text-align: start;
-	cursor: pointer;
+	opacity: 0.35;
+	cursor: default;
 }
 
-.fontPick:hover {
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-}
-
-.fontPick[aria-pressed="true"] {
-	border-color: var(--semantic-color-text-primary);
-}
-
-.fontSample {
-	font-size: 19px;
-	font-size-adjust: 0.491;
-}
-
-.fontName {
-	overflow-wrap: anywhere;
-	color: var(--semantic-color-text-secondary);
-	font-size: 13px;
+@container (max-width: 200px) {
+	.row {
+		gap: 8px;
+		padding: 7px 6px;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
